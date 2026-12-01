@@ -300,10 +300,8 @@
         <p class="small dim" data-t="fingerprintHint"></p>
         <h3 class="section danger" data-t="dangerZone"></h3>
         <div class="row">
-          <button type="button" class="secondary" id="sign-out-everywhere" data-t="signOutEverywhere"></button>
           <button type="button" class="danger-button" id="delete-account" data-t="deleteAccount"></button>
         </div>
-        <p class="small dim" data-t="signOutEverywhereHint"></p>
       </section>
       <section class="settings-pane" data-pane="devices" hidden>
         <h3 class="section" data-t="devices"></h3>
@@ -316,6 +314,7 @@
         <h3 class="section" data-t="allDevices"></h3>
         <ul class="devices" id="set-devices"></ul>
         <div class="row"><button type="button" class="secondary" id="revoke-others" data-t="revokeOthers"></button></div>
+        <p class="small dim" id="revoke-primary-only" data-t="revokePrimaryOnly" hidden></p>
         <h3 class="section" data-t="historyTransfer"></h3>
         <p class="small dim" data-t="historyTransferHint"></p>
         <div class="row">
@@ -548,7 +547,17 @@
     </div>
   </dialog>
 
-  <!-- Deleting the account: a countdown that can be stopped, as on iOS -->
+  <!-- Signing out of this device erases it: the same window as deleting the account (todo 375) -->
+  <dialog id="dlg-signout" class="sheet">
+    <h2 class="headline" data-t="signOutThisDevice"></h2>
+    <p class="small" data-t="signOutWarning"></p>
+    <div class="row end">
+      <button type="button" class="secondary" id="signout-cancel" data-t="cancel"></button>
+      <button type="button" class="danger-button" id="signout-go" data-t="signOut"></button>
+    </div>
+  </dialog>
+
+  <!-- Deleting the account: a window that can be stopped, as on iOS -->
   <dialog id="dlg-delete" class="sheet">
     <h2 class="headline" data-t="deleteAccount"></h2>
     <p class="small" data-t="deleteAccountWarning"></p>

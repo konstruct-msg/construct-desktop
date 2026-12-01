@@ -605,7 +605,6 @@ pub enum Intent {
     ConfirmRecoveryCopy(Vec<(usize, String)>),
     EnterRecoveryPhrase(Zeroizing<String>),
     Logout,
-    LogoutEverywhere,
     LockNow,
     /// Write this device's history for `device_id` into the downloads folder.
     ExportHistory(String),
@@ -1221,7 +1220,6 @@ fn handle_intent(
             client.send(ClientCommand::EnterRecoveryPhrase(phrase))
         }
         Intent::Logout => client.send(ClientCommand::Logout),
-        Intent::LogoutEverywhere => client.send(ClientCommand::LogoutEverywhere),
         Intent::OfferLink => client.send(ClientCommand::OfferLink),
         Intent::CancelLinkOffer => client.send(ClientCommand::CancelLinkOffer),
         Intent::ApproveDevice(code) => match construct_client::device_certs::parse_join_code(&code)
