@@ -353,12 +353,6 @@ fn logout(intents: State<Intents>) {
     intents.send(Intent::Logout);
 }
 
-/// Sign out every device of the account, this one wiped too.
-#[tauri::command]
-fn logout_everywhere(intents: State<Intents>) {
-    intents.send(Intent::LogoutEverywhere);
-}
-
 /// Close the window now, if the app lock is on.
 #[tauri::command]
 fn lock_now(intents: State<Intents>) {
@@ -806,7 +800,6 @@ fn main() {
             safety_number,
             mint_invite,
             logout,
-            logout_everywhere,
             offer_link,
             lock_now,
             export_history,

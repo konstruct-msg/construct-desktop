@@ -35,8 +35,10 @@ const WORDS = {
     deleteChat: "Delete chat", confirmDelete: "Delete? Click again",
     account: "Account", accountId: "Account", deviceId: "Device", server: "Server",
     appearance: "Appearance", themeSystem: "System", themeDark: "Dark", themeLight: "Light",
-    signOut: "Sign out", confirmSignOut: "Sign out and erase this device? Click again",
-    today: "Today", yesterday: "Yesterday",
+    signOut: "Sign out", today: "Today",
+    signOutThisDevice: "Sign out of this device",
+    signOutWarning: "Everything on this device — chats, media, contacts — is erased. Your other devices stay signed in.",
+    signingOutIn: "Signing out in {n}… Cancel", signingOut: "Signing out…", yesterday: "Yesterday",
     recoveryKey: "Recovery key", makeCopy: "Make a copy…", enterPhrase: "Enter the phrase…",
     recoveryCopyPending: "Your account's key was made on this device. Write down its twelve words: they are the only way back into the account if every device is lost, and nobody, us included, can restore them.",
     recoveryReady: "The copy is made. The phrase is no longer kept on this device.",
@@ -115,10 +117,7 @@ const WORDS = {
     copyCode: "Copy code", linkCopyHint: "To link to another computer: paste this code in its Settings → Devices.",
     connectionLabel: "Connection", fingerprint: "Key fingerprint", clickToCopy: "Click to copy",
     fingerprintHint: "Your identity key, short. Someone who reads the same digits on their side has your key.",
-    dangerZone: "Danger zone", signOutEverywhere: "Sign out everywhere",
-    confirmSignOutEverywhere: "Sign out every device and erase this one? Click again",
-    signOutEverywhereHint: "Every other device of the account is signed out, then this one is erased. The server keeps the account's first device signed in.",
-    deleteAccount: "Delete account",
+    dangerZone: "Danger zone", deleteAccount: "Delete account",
     deleteAccountWarning: "The account is deleted on the server: your username, your devices, the messages waiting for you. Then this device is erased. Your contacts keep the chats they have. This cannot be undone.",
     deletingIn: "Deleting in {n}… Cancel", deleting: "Deleting…", deleteFailed: "The account was not deleted: {reason}",
     deleteLocally: "Erase only this device", confirmDeleteLocally: "Erase this device, leave the account? Click again",
@@ -169,7 +168,8 @@ const WORDS = {
     devicesHint: "Devices signed in to this account.",
     thisDevice: "This device", mainDevice: "Main device", deviceAdded: "added {date}",
     deviceName: "Device {id}", revoke: "Sign out", confirmRevoke: "Sign it out? Click again",
-    revokeOthers: "Sign out all other devices", confirmRevokeOthers: "Sign out every other device? Click again",
+    revokeOthers: "Sign out of all devices but this one",
+    revokePrimaryOnly: "Other devices can be signed out only from the main device — the one the account was created on.", confirmRevokeOthers: "Sign out every other device? Click again",
     loadingDevices: "Loading…", textSize: "Text size", textCompact: "Compact", textStandard: "Standard",
     textLarge: "Large", language: "Language", langAuto: "As in the system", chatsSection: "Chats",
     sendOnEnter: "Send with Enter",
@@ -228,8 +228,10 @@ const WORDS = {
     deleteChat: "Удалить чат", confirmDelete: "Удалить? Нажмите ещё раз",
     account: "Аккаунт", accountId: "Аккаунт", deviceId: "Устройство", server: "Сервер",
     appearance: "Внешний вид", themeSystem: "Как в системе", themeDark: "Тёмная", themeLight: "Светлая",
-    signOut: "Выйти", confirmSignOut: "Выйти и стереть данные устройства? Нажмите ещё раз",
-    today: "Сегодня", yesterday: "Вчера",
+    signOut: "Выйти", today: "Сегодня",
+    signOutThisDevice: "Выйти с этого устройства",
+    signOutWarning: "Всё, что есть на этом устройстве, — чаты, медиа, контакты — будет стёрто. Другие ваши устройства останутся в аккаунте.",
+    signingOutIn: "Выход через {n}… Отменить", signingOut: "Выхожу…", yesterday: "Вчера",
     recoveryKey: "Ключ восстановления", makeCopy: "Сделать копию…", enterPhrase: "Ввести фразу…",
     recoveryCopyPending: "Ключ аккаунта создан на этом устройстве. Запишите его двенадцать слов: только по ним можно вернуть аккаунт, если пропадут все устройства, и никто, включая нас, их не восстановит.",
     recoveryReady: "Копия сделана. Фраза на этом устройстве больше не хранится.",
@@ -308,10 +310,7 @@ const WORDS = {
     copyCode: "Скопировать код", linkCopyHint: "Чтобы привязать к другому компьютеру, вставьте этот код в его Настройки → Устройства.",
     connectionLabel: "Соединение", fingerprint: "Отпечаток ключа", clickToCopy: "Нажмите, чтобы скопировать",
     fingerprintHint: "Ваш ключ личности, коротко. Если у собеседника те же цифры, у него ваш ключ.",
-    dangerZone: "Опасная зона", signOutEverywhere: "Выйти на всех устройствах",
-    confirmSignOutEverywhere: "Выйти везде и стереть это устройство? Нажмите ещё раз",
-    signOutEverywhereHint: "Все остальные устройства аккаунта отключаются, затем это устройство стирается. Первое устройство аккаунта сервер оставляет подключённым.",
-    deleteAccount: "Удалить аккаунт",
+    dangerZone: "Опасная зона", deleteAccount: "Удалить аккаунт",
     deleteAccountWarning: "Аккаунт удаляется на сервере: имя пользователя, устройства, ждущие вас сообщения. Затем это устройство стирается. У собеседников переписка остаётся. Отменить нельзя.",
     deletingIn: "Удаление через {n}… Отменить", deleting: "Удаляю…", deleteFailed: "Аккаунт не удалён: {reason}",
     deleteLocally: "Стереть только это устройство", confirmDeleteLocally: "Стереть устройство, оставив аккаунт? Нажмите ещё раз",
@@ -363,7 +362,8 @@ const WORDS = {
     devicesHint: "Устройства, в которых открыт этот аккаунт.",
     thisDevice: "Это устройство", mainDevice: "Основное устройство", deviceAdded: "добавлено {date}",
     deviceName: "Устройство {id}", revoke: "Отключить", confirmRevoke: "Отключить? Нажмите ещё раз",
-    revokeOthers: "Отключить все остальные устройства", confirmRevokeOthers: "Отключить все остальные? Нажмите ещё раз",
+    revokeOthers: "Выйти со всех устройств, кроме этого",
+    revokePrimaryOnly: "Выйти с других устройств можно только с основного — того, на котором создан аккаунт.", confirmRevokeOthers: "Отключить все остальные? Нажмите ещё раз",
     loadingDevices: "Загрузка…", textSize: "Размер текста", textCompact: "Мелкий", textStandard: "Обычный",
     textLarge: "Крупный", language: "Язык", langAuto: "Как в системе", chatsSection: "Чаты",
     sendOnEnter: "Отправлять по Enter",
@@ -555,6 +555,7 @@ function showScreen(screen) {
   if (screen === "onboarding") {
     // Signed out or deleted: what was open belonged to the account.
     resetDelete();
+    resetSignOut();
     onUnlocked();
     for (const d of document.querySelectorAll("dialog[open]")) d.close();
     state.settings = null;
@@ -1794,6 +1795,7 @@ function renderAccountSettings() {
   const list = $("set-devices");
   if (!s) return list.replaceChildren(el("li", "dim", t("loadingDevices")));
   const devices = [...s.devices].sort((a, b) => Number(b.current) - Number(a.current) || a.created - b.created);
+  const primaryHere = devices.find((d) => d.current)?.primary === true;
   list.replaceChildren(...devices.map((d) => {
     const li = el("li");
     const label = el("div", "device-label");
@@ -1819,7 +1821,9 @@ function renderAccountSettings() {
       });
       li.append(history);
     }
-    if (!d.current && !d.primary) {
+    // Taking another device out is the main device's only: the server refuses a linked one
+    // anything but itself (server #203, vault todo 375).
+    if (primaryHere && !d.current && !d.primary) {
       const revoke = el("button", "danger-link", t("revoke"));
       revoke.type = "button";
       revoke.addEventListener("click", (ev) =>
@@ -1828,7 +1832,9 @@ function renderAccountSettings() {
     }
     return li;
   }));
-  $("revoke-others").hidden = !devices.some((d) => !d.current && !d.primary);
+  const others = devices.some((d) => !d.current);
+  $("revoke-others").hidden = !(primaryHere && others);
+  $("revoke-primary-only").hidden = primaryHere || !others;
 }
 
 $("alias-form").addEventListener("submit", (ev) => {
@@ -1907,12 +1913,10 @@ $("revoke-others").addEventListener("click", (ev) =>
 window.addEventListener("focus", () => invoke("set_focus", { focused: true }).catch(() => {}));
 window.addEventListener("blur", () => invoke("set_focus", { focused: false }).catch(() => {}));
 
-$("sign-out").addEventListener("click", (ev) =>
-  confirmTwice(ev.currentTarget, "confirmSignOut", () => {
-    $("dlg-settings").close();
-    invoke("logout");
-  }),
-);
+$("sign-out").addEventListener("click", () => {
+  resetSignOut();
+  $("dlg-signout").showModal();
+});
 
 // ── Data and storage ────────────────────────────────────────────────────────
 
@@ -2226,46 +2230,70 @@ $("link-copy").addEventListener("click", async () => {
   } catch {}
 });
 
-// ── Leaving: everywhere, or with the account ────────────────────────────────
+// ── Leaving: this device, or with the account ───────────────────────────────
 
-$("sign-out-everywhere").addEventListener("click", (ev) =>
-  confirmTwice(ev.currentTarget, "confirmSignOutEverywhere", () => {
-    $("dlg-settings").close();
-    invoke("logout_everywhere");
-  }),
-);
+// Signing out and deleting the account both erase this device: a click starts a window in which
+// the same button stops it, and the window running out does it (iOS UndoWindowConfirmationView,
+// vault todo 375). The same ten seconds everywhere.
+const UNDO_SECONDS = 10;
 
-// iOS gives a few seconds to stop a deletion once asked for.
-const DELETE_COUNTDOWN = 5;
-let deleteTimer = null;
-function resetDelete() {
-  clearInterval(deleteTimer);
-  deleteTimer = null;
-  $("delete-go").disabled = false;
-  $("delete-go").textContent = t("deleteAccount");
-  $("delete-cancel").disabled = false;
+/** Wires `go` and `cancel` of a dialog to the window; returns the reset. */
+function undoWindow(go, cancel, { idle, counting, busy, action }) {
+  let timer = null;
+  const reset = () => {
+    clearInterval(timer);
+    timer = null;
+    go.disabled = false;
+    go.textContent = t(idle);
+    cancel.disabled = false;
+  };
+  go.addEventListener("click", () => {
+    if (timer) return reset();
+    let left = UNDO_SECONDS;
+    go.textContent = t(counting, { n: left });
+    timer = setInterval(() => {
+      left -= 1;
+      if (left > 0) return (go.textContent = t(counting, { n: left }));
+      clearInterval(timer);
+      timer = null;
+      go.textContent = t(busy);
+      go.disabled = true;
+      cancel.disabled = true;
+      action();
+    }, 1000);
+  });
+  return reset;
 }
+
+const resetSignOut = undoWindow($("signout-go"), $("signout-cancel"), {
+  idle: "signOut", counting: "signingOutIn", busy: "signingOut",
+  action: () => {
+    $("dlg-signout").close();
+    $("dlg-settings").close();
+    invoke("logout");
+  },
+});
+$("signout-cancel").addEventListener("click", () => {
+  resetSignOut();
+  $("dlg-signout").close();
+});
+$("dlg-signout").addEventListener("cancel", (ev) => {
+  if ($("signout-cancel").disabled) ev.preventDefault();
+  else resetSignOut();
+});
+
+const resetDelete = undoWindow($("delete-go"), $("delete-cancel"), {
+  idle: "deleteAccount", counting: "deletingIn", busy: "deleting",
+  action: () => {
+    $("delete-error").hidden = true;
+    invoke("delete_account", { localOnly: false });
+  },
+});
 $("delete-account").addEventListener("click", () => {
   resetDelete();
   $("delete-error").hidden = true;
   $("delete-local").hidden = true;
   $("dlg-delete").showModal();
-});
-$("delete-go").addEventListener("click", () => {
-  if (deleteTimer) return resetDelete();
-  let left = DELETE_COUNTDOWN;
-  $("delete-go").textContent = t("deletingIn", { n: left });
-  deleteTimer = setInterval(() => {
-    left -= 1;
-    if (left > 0) return ($("delete-go").textContent = t("deletingIn", { n: left }));
-    clearInterval(deleteTimer);
-    deleteTimer = null;
-    $("delete-go").textContent = t("deleting");
-    $("delete-go").disabled = true;
-    $("delete-cancel").disabled = true;
-    $("delete-error").hidden = true;
-    invoke("delete_account", { localOnly: false });
-  }, 1000);
 });
 $("delete-cancel").addEventListener("click", () => {
   resetDelete();
