@@ -525,6 +525,7 @@ const state = {
   chats: [],
   open: null,
   messages: new Map(), // peerId → [MessageRow, as bridge.rs sends it]
+  drafts: new Map(), // peerId → unsent text and reply/edit context, for this unlocked window
   compose: null, // {mode: "reply" | "edit", message}
   account: null,
   recovery: "unknown",
@@ -554,6 +555,7 @@ function showScreen(screen) {
   }
   if (screen === "onboarding") {
     // Signed out or deleted: what was open belonged to the account.
+    clearDrafts();
     resetDelete();
     resetSignOut();
     onUnlocked();
@@ -649,12 +651,37 @@ function chatName(peerId) {
 
 // ── Conversation ────────────────────────────────────────────────────────────
 
+function leaveComposer() {
+  if (state.open) {
+    if (draft.value || state.compose) state.drafts.set(state.open, { text: draft.value, compose: state.compose });
+    else state.drafts.delete(state.open);
+  }
+  cancelCompose();
+  draft.value = "";
+  fitDraft();
+}
+
+function clearDrafts() {
+  state.drafts.clear();
+  cancelCompose();
+  draft.value = "";
+  fitDraft();
+}
+
 function openChat(peerId) {
-  if (state.open !== peerId && state.compose) cancelCompose();
+  const changed = state.open !== peerId;
+  if (changed) leaveComposer();
   if (state.open !== peerId && recording) stopRecording(false);
   closeMessageMenu();
   closePicker();
   state.open = peerId;
+  if (changed) {
+    const saved = state.drafts.get(peerId);
+    state.drafts.delete(peerId);
+    if (saved?.compose) startCompose(saved.compose.mode, saved.compose.message);
+    draft.value = saved?.text ?? "";
+    fitDraft();
+  }
   $("empty").hidden = true;
   $("chat").hidden = false;
   $("chat-avatar").replaceChildren(avatar(peerId, true));
@@ -667,6 +694,7 @@ function openChat(peerId) {
 }
 
 function closeChat() {
+  leaveComposer();
   if (recording) stopRecording(false);
   state.open = null;
   $("chat").hidden = true;
@@ -996,6 +1024,11 @@ function replaceMessage(peerId, message) {
   if (peerId === state.open) renderTranscript(false);
 }
 function removeMessage(peerId, messageId) {
+  const saved = state.drafts.get(peerId);
+  if (saved?.compose?.message.id === messageId) {
+    if (saved.compose.mode === "edit") state.drafts.delete(peerId);
+    else saved.compose = null;
+  }
   const list = state.messages.get(peerId);
   if (!list) return;
   state.messages.set(peerId, list.filter((m) => m.id !== messageId));
@@ -1388,9 +1421,11 @@ $("info-block").addEventListener("click", (ev) => {
 });
 $("info-delete").addEventListener("click", (ev) =>
   confirmTwice(ev.currentTarget, "confirmDelete", () => {
-    invoke("delete_contact", { peerId: state.open });
+    const peer = state.open;
+    invoke("delete_contact", { peerId: peer });
     $("dlg-info").close();
     closeChat();
+    state.drafts.delete(peer);
   }),
 );
 
@@ -1991,6 +2026,7 @@ function onLocked() {
   state.lock.locked = true;
   for (const d of document.querySelectorAll("dialog[open]")) d.close();
   if (state.open) closeChat();
+  clearDrafts();
   state.messages.clear();
   state.chats = [];
   state.settings = null;
