@@ -479,3 +479,14 @@ dialog.settings[open] { display: grid; grid-template-columns: 200px 1fr; }
 .calls-list .when .dur { font: 11px var(--mono); color: var(--dim); }
 .calls-list .act { background: none; border: none; cursor: pointer; color: var(--accent); padding: 6px; }
 .calls-list .act svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+
+.chat-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+}
+.chat-find .search { flex: 1; min-width: 0; }
+.chat-find [role="status"] { min-width: 5ch; text-align: center; }
+.chat-latest { align-self: center; margin: 4px; }
+.unread-line { font-weight: bold; }

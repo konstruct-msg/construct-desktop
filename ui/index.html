@@ -132,6 +132,9 @@
           <span id="chat-avatar"></span>
           <span id="chat-name" class="headline"></span>
           <span class="spacer"></span>
+          <button type="button" class="icon" id="find-in-chat" data-tl="findInChat" aria-expanded="false">
+            <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
+          </button>
           <button type="button" class="icon" id="chat-call" data-tl="call">
             <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.4.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.4c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.2 2.2z"/></svg>
           </button>
@@ -147,7 +150,14 @@
           <span id="blocked-text"></span>
           <button type="button" class="link" id="blocked-unblock" data-t="unblockUser"></button>
         </div>
+        <div id="chat-find" class="chat-find" role="search" hidden>
+          <input id="chat-find-query" class="search" type="search" spellcheck="false" data-tp="findInChat" data-tl="findInChat">
+          <span id="chat-find-status" role="status"></span>
+          <button type="button" class="icon" id="match-older" data-tl="olderMatch">↑</button>
+          <button type="button" class="icon" id="match-newer" data-tl="newerMatch">↓</button>
+        </div>
         <div id="transcript" class="transcript" tabindex="-1"></div>
+        <button type="button" class="link chat-latest" id="chat-latest" data-t="latestMessages" hidden></button>
         <div id="compose-bar" class="compose-bar" hidden>
           <div class="compose-what"><span id="compose-label" class="label"></span><span id="compose-text" class="text"></span></div>
           <button type="button" class="icon" id="compose-cancel" data-tl="cancel">

@@ -57,8 +57,32 @@ fn set_passphrase(passphrase: String, intents: State<Intents>) {
 }
 
 #[tauri::command]
-fn open_chat(peer_id: String, intents: State<Intents>) {
-    intents.send(Intent::OpenChat(peer_id));
+fn open_chat(peer_id: String, request: u32, intents: State<Intents>) {
+    intents.send(Intent::OpenChat { peer_id, request });
+}
+
+#[tauri::command]
+fn close_chat(intents: State<Intents>) {
+    intents.send(Intent::CloseChat);
+}
+
+#[tauri::command]
+fn find_in_chat(peer_id: String, query: String, intents: State<Intents>) {
+    intents.send(Intent::FindInChat { peer_id, query });
+}
+
+#[tauri::command]
+fn read_transcript(
+    peer_id: String,
+    message_id: Option<String>,
+    request: u32,
+    intents: State<Intents>,
+) {
+    intents.send(Intent::ReadTranscript {
+        peer_id,
+        message_id,
+        request,
+    });
 }
 
 #[tauri::command]
@@ -762,6 +786,9 @@ fn main() {
             unlock,
             set_passphrase,
             open_chat,
+            close_chat,
+            find_in_chat,
+            read_transcript,
             send_message,
             reply,
             edit_message,
