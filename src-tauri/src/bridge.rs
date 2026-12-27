@@ -61,6 +61,19 @@ pub enum ViewEvent {
     Chats {
         chats: Vec<ChatRow>,
     },
+    Transcript {
+        peer_id: String,
+        request: u32,
+        messages: Vec<MessageRow>,
+        anchor: Option<String>,
+        first_unread: bool,
+        has_newer: bool,
+    },
+    ChatMatches {
+        peer_id: String,
+        query: String,
+        message_ids: Vec<String>,
+    },
     History {
         peer_id: String,
         messages: Vec<MessageRow>,
@@ -511,7 +524,20 @@ pub enum Intent {
     CancelLink,
     Unlock(Zeroizing<Vec<u8>>),
     SetPassphrase(Zeroizing<Vec<u8>>),
-    OpenChat(String),
+    OpenChat {
+        peer_id: String,
+        request: u32,
+    },
+    CloseChat,
+    FindInChat {
+        peer_id: String,
+        query: String,
+    },
+    ReadTranscript {
+        peer_id: String,
+        message_id: Option<String>,
+        request: u32,
+    },
     Send {
         peer_id: String,
         text: String,
@@ -925,6 +951,7 @@ pub async fn run(
                     if let Some(view) = &view {
                         let _ = view.send(out);
                     }
+                    client.send(ClientCommand::SetVisibleChat(None));
                 }
             }
             intent = intents.recv() => {
@@ -933,14 +960,8 @@ pub async fn run(
             }
             event = events.recv() => {
                 let Some(event) = event else { break };
-                // Each chat's last message, for the list's preview.
-                if let ClientEvent::Started(contacts) = &event {
-                    for contact in contacts {
-                        client.send(ClientCommand::LoadHistory {
-                            peer_id: contact.user_id.clone(),
-                            limit: 1,
-                        });
-                    }
+                if matches!(&event, ClientEvent::Started(_)) {
+                    client.send(ClientCommand::LoadChatSummaries);
                 }
                 let outs = on_client_event(event, &mut model, &server);
                 for out in visible(&model, outs) {
@@ -972,6 +993,7 @@ fn handle_intent(
                 | Intent::Update(_)
                 | Intent::UnlockApp(_)
                 | Intent::Focus(_)
+                | Intent::CloseChat
                 | Intent::Notifications(_)
                 | Intent::Logout
         )
@@ -1030,19 +1052,41 @@ fn handle_intent(
         Intent::SetLaunchPassphrase { current, new } => {
             client.send(ClientCommand::SetLaunchPassphrase { current, new })
         }
-        Intent::OpenChat(peer_id) => {
-            model.chat_mut(&peer_id).unread = 0;
+        Intent::OpenChat { peer_id, request } => {
             model.open_chat = Some(peer_id.clone());
-            client.send(ClientCommand::LoadHistory {
+            client.send(ClientCommand::ReadTranscript {
                 peer_id,
-                limit: 200,
+                target: construct_client::TranscriptTarget::FirstUnread,
+                request,
             });
-            send(
-                view,
-                ViewEvent::Chats {
-                    chats: model.sorted_chats(),
-                },
-            );
+            client.send(ClientCommand::SetVisibleChat(
+                model.focused.then(|| model.open_chat.clone()).flatten(),
+            ));
+        }
+        Intent::CloseChat => {
+            model.open_chat = None;
+            client.send(ClientCommand::SetVisibleChat(None));
+        }
+        Intent::FindInChat { peer_id, query } => {
+            if model.open_chat.as_deref() == Some(&peer_id) {
+                client.send(ClientCommand::FindInChat { peer_id, query });
+            }
+        }
+        Intent::ReadTranscript {
+            peer_id,
+            message_id,
+            request,
+        } => {
+            if model.open_chat.as_deref() == Some(&peer_id) {
+                client.send(ClientCommand::ReadTranscript {
+                    peer_id,
+                    target: message_id.map_or(
+                        construct_client::TranscriptTarget::Latest,
+                        construct_client::TranscriptTarget::Message,
+                    ),
+                    request,
+                });
+            }
         }
         Intent::Send { peer_id, text } => {
             let text = text.trim().to_string();
@@ -1103,10 +1147,17 @@ fn handle_intent(
                     }
                 }
             }
+            let visible = if focused && !model.lock.locked {
+                model.open_chat.clone()
+            } else {
+                None
+            };
+            client.send(ClientCommand::SetVisibleChat(visible));
         }
         Intent::LockNow => {
             if model.lock.enabled && !model.lock.locked {
                 model.lock.locked = true;
+                client.send(ClientCommand::SetVisibleChat(None));
                 send(view, ViewEvent::Locked);
             }
         }
@@ -1455,6 +1506,44 @@ fn on_client_event(event: ClientEvent, model: &mut Model, server: &str) -> Vec<V
                 },
             ]
         }
+        ClientEvent::ChatSummaries(rows) => {
+            for row in rows {
+                let chat = model.chat_mut(&row.peer_id);
+                chat.preview = row.preview.unwrap_or_default();
+                chat.time = row.timestamp_ms.unwrap_or_default();
+                chat.unread = row.unread;
+            }
+            vec![ViewEvent::Chats {
+                chats: model.sorted_chats(),
+            }]
+        }
+        ClientEvent::ChatMatches {
+            peer_id,
+            query,
+            message_ids,
+        } => vec![ViewEvent::ChatMatches {
+            peer_id,
+            query,
+            message_ids,
+        }],
+        ClientEvent::Transcript {
+            peer_id,
+            request,
+            messages,
+            anchor,
+            first_unread,
+            has_newer,
+        } => vec![ViewEvent::Transcript {
+            peer_id,
+            request,
+            messages: messages
+                .into_iter()
+                .map(|message| message_row(message, &model.me))
+                .collect(),
+            anchor,
+            first_unread,
+            has_newer,
+        }],
         ClientEvent::History { peer_id, messages } => {
             let me = model.me.clone();
             let messages: Vec<MessageRow> =
@@ -1830,24 +1919,6 @@ fn outcome_str(outcome: &construct_client::calls::Outcome) -> &'static str {
 }
 
 fn on_bridge_event(event: BridgeEvent, model: &mut Model) -> Vec<ViewEvent> {
-    let incoming = |model: &mut Model, peer_id: String, row: MessageRow| {
-        let open = model.open_chat.as_deref() == Some(peer_id.as_str());
-        let chat = model.chat_mut(&peer_id);
-        chat.preview = preview(&row);
-        chat.time = row.time;
-        if !open && !row.sent {
-            chat.unread += 1;
-        }
-        vec![
-            ViewEvent::Message {
-                peer_id,
-                message: row,
-            },
-            ViewEvent::Chats {
-                chats: model.sorted_chats(),
-            },
-        ]
-    };
     match event {
         BridgeEvent::NewMessage { message } | BridgeEvent::OwnMessage { message } => {
             let peer_id = message.peer_id.clone();
@@ -1855,7 +1926,10 @@ fn on_bridge_event(event: BridgeEvent, model: &mut Model) -> Vec<ViewEvent> {
             if let Some((title, body)) = notification(model, &peer_id, &row) {
                 show_notification(title, body);
             }
-            incoming(model, peer_id, row)
+            vec![ViewEvent::Message {
+                peer_id,
+                message: row,
+            }]
         }
         BridgeEvent::MessageChanged { message } => vec![ViewEvent::MessageChanged {
             peer_id: message.peer_id.clone(),
@@ -2263,11 +2337,21 @@ mod tests {
         let mut model = model();
         let outs = on_client_event(lock_on(60), &mut model, "");
         assert!(outs.iter().any(|e| matches!(e, ViewEvent::Locked)));
-        let outs = on_client_event(
-            ClientEvent::Bridge(received("bob", "m1", "secret plans", 1)),
+        let mut outs = on_client_event(
+            ClientEvent::ChatSummaries(vec![construct_client::local_store::ChatSummary {
+                peer_id: "bob".into(),
+                preview: Some("secret plans".into()),
+                timestamp_ms: Some(1),
+                unread: 1,
+            }]),
             &mut model,
             "",
         );
+        outs.extend(on_client_event(
+            ClientEvent::Bridge(received("bob", "m1", "secret plans", 1)),
+            &mut model,
+            "",
+        ));
         let json = serde_json::to_string(&visible(&model, outs)).unwrap();
         assert!(
             !json.contains("secret plans") && !json.contains("bob"),
@@ -2510,26 +2594,20 @@ mod tests {
     }
 
     #[test]
-    fn a_message_to_a_closed_chat_counts_as_unread_and_moves_it_up() {
+    fn chat_summaries_move_the_latest_chat_up_and_keep_the_store_count() {
         let mut m = model();
         m.chat_mut("old").time = 5;
-        m.chat_mut("bob").time = 1;
-        m.open_chat = Some("old".into());
-
+        let summary = construct_client::local_store::ChatSummary {
+            peer_id: "bob".into(),
+            preview: Some("hi".into()),
+            timestamp_ms: Some(10),
+            unread: 2,
+        };
+        on_client_event(ClientEvent::ChatSummaries(vec![summary]), &mut m, "");
         on_bridge_event(received("bob", "m1", "hi", 10), &mut m);
-
-        let chats = m.sorted_chats();
-        assert_eq!(chats[0].peer_id, "bob");
-        assert_eq!(chats[0].unread, 1);
-        assert_eq!(chats[0].preview, "hi");
-    }
-
-    #[test]
-    fn a_message_to_the_open_chat_is_not_unread() {
-        let mut m = model();
-        m.open_chat = Some("bob".into());
-        on_bridge_event(received("bob", "m1", "hi", 10), &mut m);
-        assert_eq!(m.chats[0].unread, 0);
+        assert_eq!(m.sorted_chats()[0].peer_id, "bob");
+        assert_eq!(m.sorted_chats()[0].unread, 2);
+        assert_eq!(m.sorted_chats()[0].preview, "hi");
     }
 
     #[test]
@@ -2732,14 +2810,13 @@ mod tests {
     }
 
     #[test]
-    fn an_attachment_is_marked_in_the_chat_list() {
+    fn an_attachment_is_labelled_in_the_message_event() {
         let mut m = model();
         let mut event = received("bob", "m1", "", 10);
         if let BridgeEvent::NewMessage { message } = &mut event {
             message.attachment = Some(Attachment::Photo);
         }
         let out = on_bridge_event(event, &mut m);
-        assert_eq!(m.chats[0].preview, "📎");
         let json = serde_json::to_value(&out[0]).unwrap();
         assert_eq!(json["message"]["attachment"], "photo");
     }

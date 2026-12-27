@@ -14,6 +14,8 @@ const { invoke, Channel } = window.__TAURI__.core;
 const WORDS = {
   en: {
     appTitle: "KONSTRUCT", starting: "Opening…",
+    findInChat: "Search messages", olderMatch: "Older match", newerMatch: "Newer match",
+    noChatMatches: "No matches", newMessages: "New messages", latestMessages: "Latest messages",
     tagline: "The internet is a space of free thought",
     aliasPlaceholder: "Choose a public alias (optional)", createIdentity: "Create identity",
     linkThisDevice: "Link this device to my phone",
@@ -205,6 +207,8 @@ const WORDS = {
     confirmClearCalls: "Clear the call log? Click again",
   },
   ru: {
+    findInChat: "Поиск по переписке", olderMatch: "Предыдущее совпадение", newerMatch: "Следующее совпадение",
+    noChatMatches: "Совпадений нет", newMessages: "Новые сообщения", latestMessages: "К последним сообщениям",
     appTitle: "КОНСТРУКТ", starting: "Открываю…",
     tagline: "Интернет — это пространство свободы выражения мысли",
     aliasPlaceholder: "Публичный псевдоним (необязательно)", createIdentity: "Создать идентичность",
@@ -525,6 +529,7 @@ const state = {
   chats: [],
   open: null,
   messages: new Map(), // peerId → [MessageRow, as bridge.rs sends it]
+  drafts: new Map(), // peerId → unsent text and reply/edit context, for this unlocked window
   compose: null, // {mode: "reply" | "edit", message}
   account: null,
   recovery: "unknown",
@@ -554,6 +559,10 @@ function showScreen(screen) {
   }
   if (screen === "onboarding") {
     // Signed out or deleted: what was open belonged to the account.
+    if (state.open) closeChat();
+    clearDrafts();
+    state.messages.clear();
+    state.chats = [];
     resetDelete();
     resetSignOut();
     onUnlocked();
@@ -649,24 +658,52 @@ function chatName(peerId) {
 
 // ── Conversation ────────────────────────────────────────────────────────────
 
+function leaveComposer() {
+  if (state.open) {
+    if (draft.value || state.compose) state.drafts.set(state.open, { text: draft.value, compose: state.compose });
+    else state.drafts.delete(state.open);
+  }
+  cancelCompose();
+  draft.value = "";
+  fitDraft();
+}
+
+function clearDrafts() {
+  state.drafts.clear();
+  cancelCompose();
+  draft.value = "";
+  fitDraft();
+}
+
 function openChat(peerId) {
-  if (state.open !== peerId && state.compose) cancelCompose();
+  const changed = state.open !== peerId;
+  if (changed) { leaveComposer(); resetTranscriptNavigation(); }
   if (state.open !== peerId && recording) stopRecording(false);
   closeMessageMenu();
   closePicker();
   state.open = peerId;
+  if (changed) {
+    const saved = state.drafts.get(peerId);
+    state.drafts.delete(peerId);
+    if (saved?.compose) startCompose(saved.compose.mode, saved.compose.message);
+    draft.value = saved?.text ?? "";
+    fitDraft();
+  }
   $("empty").hidden = true;
   $("chat").hidden = false;
   $("chat-avatar").replaceChildren(avatar(peerId, true));
   $("chat-name").textContent = chatName(peerId);
   renderAlarm();
   renderTranscript();
-  invoke("open_chat", { peerId });
+  invoke("open_chat", { peerId, request: ++transcriptNavigation.request });
   renderChats();
   $("draft").focus();
 }
 
 function closeChat() {
+  leaveComposer();
+  resetTranscriptNavigation();
+  invoke("close_chat");
   if (recording) stopRecording(false);
   state.open = null;
   $("chat").hidden = true;
@@ -692,12 +729,91 @@ function renderTranscript(stick = true) {
       lastDay = day;
       last = null;
     }
+    if (m.id === transcriptNavigation.unread) {
+      nodes.push(el("div", "day unread-line", t("newMessages")));
+      last = null;
+    }
     nodes.push(messageNode(m, last));
     last = m;
   }
   box.replaceChildren(...nodes);
   box.scrollTop = stick ? box.scrollHeight : kept;
 }
+
+const transcriptNavigation = {
+  request: 0, unread: null, hasNewer: false, results: [], index: -1, timer: null,
+};
+
+function resetTranscriptNavigation() {
+  transcriptNavigation.request++;
+  transcriptNavigation.unread = null;
+  transcriptNavigation.hasNewer = false;
+  $("chat-latest").hidden = true;
+  showChatFind(false);
+}
+
+function showChatFind(visible) {
+  $("chat-find").hidden = !visible;
+  $("find-in-chat").setAttribute("aria-expanded", String(visible));
+  if (visible) {
+    $("chat-find-query").focus();
+    return;
+  }
+  clearTimeout(transcriptNavigation.timer);
+  $("chat-find-query").value = "";
+  transcriptNavigation.results = [];
+  transcriptNavigation.index = -1;
+  updateChatMatches("");
+}
+
+function updateChatMatches(status) {
+  const { index, results } = transcriptNavigation;
+  $("chat-find-status").textContent = status ?? `${index + 1} / ${results.length}`;
+  $("match-older").disabled = index < 0 || index >= results.length - 1;
+  $("match-newer").disabled = index < 1;
+}
+
+function readTranscript(messageId = null) {
+  if (state.open) invoke("read_transcript", {
+    peerId: state.open, messageId, request: ++transcriptNavigation.request,
+  });
+}
+
+function goToChatMatch(index) {
+  const id = transcriptNavigation.results[index];
+  if (!id) return;
+  transcriptNavigation.index = index;
+  updateChatMatches();
+  if (scrollToMessage(id)) transcriptNavigation.request++;
+  else readTranscript(id);
+}
+
+$("find-in-chat").addEventListener("click", () => showChatFind($("chat-find").hidden));
+$("chat-find-query").addEventListener("input", () => {
+  clearTimeout(transcriptNavigation.timer);
+  transcriptNavigation.results = [];
+  transcriptNavigation.index = -1;
+  updateChatMatches("");
+  const query = $("chat-find-query").value.trim();
+  const peerId = state.open;
+  if (query && peerId) {
+    transcriptNavigation.timer = setTimeout(() => invoke("find_in_chat", { peerId, query }), 120);
+  }
+});
+$("chat-find-query").addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    ev.stopPropagation();
+    showChatFind(false);
+    $("find-in-chat").focus();
+  } else if (ev.key === "Enter" && !ev.isComposing) {
+    ev.preventDefault();
+    goToChatMatch(transcriptNavigation.index + (ev.shiftKey ? -1 : 1));
+  }
+});
+$("match-older").addEventListener("click", () => goToChatMatch(transcriptNavigation.index + 1));
+$("match-newer").addEventListener("click", () => goToChatMatch(transcriptNavigation.index - 1));
+$("chat-latest").addEventListener("click", () => readTranscript());
 
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
@@ -909,10 +1025,11 @@ function onMediaSaved(e) {
 
 function scrollToMessage(id) {
   const node = [...$("transcript").querySelectorAll(".msg")].find((n) => n.dataset.id === id);
-  if (!node) return;
+  if (!node) return false;
   node.scrollIntoView({ block: "center", behavior: "smooth" });
   node.classList.add("flash");
   setTimeout(() => node.classList.remove("flash"), 1200);
+  return true;
 }
 
 // ── Message menu ────────────────────────────────────────────────────────────
@@ -996,6 +1113,11 @@ function replaceMessage(peerId, message) {
   if (peerId === state.open) renderTranscript(false);
 }
 function removeMessage(peerId, messageId) {
+  const saved = state.drafts.get(peerId);
+  if (saved?.compose?.message.id === messageId) {
+    if (saved.compose.mode === "edit") state.drafts.delete(peerId);
+    else saved.compose = null;
+  }
   const list = state.messages.get(peerId);
   if (!list) return;
   state.messages.set(peerId, list.filter((m) => m.id !== messageId));
@@ -1005,6 +1127,7 @@ function removeMessage(peerId, messageId) {
 }
 
 function appendMessage(peerId, message) {
+  if (peerId === state.open && transcriptNavigation.hasNewer) return;
   const list = state.messages.get(peerId) ?? [];
   if (list.some((m) => m.id === message.id)) return;
   list.push(message);
@@ -1388,9 +1511,11 @@ $("info-block").addEventListener("click", (ev) => {
 });
 $("info-delete").addEventListener("click", (ev) =>
   confirmTwice(ev.currentTarget, "confirmDelete", () => {
-    invoke("delete_contact", { peerId: state.open });
+    const peer = state.open;
+    invoke("delete_contact", { peerId: peer });
     $("dlg-info").close();
     closeChat();
+    state.drafts.delete(peer);
   }),
 );
 
@@ -1991,6 +2116,7 @@ function onLocked() {
   state.lock.locked = true;
   for (const d of document.querySelectorAll("dialog[open]")) d.close();
   if (state.open) closeChat();
+  clearDrafts();
   state.messages.clear();
   state.chats = [];
   state.settings = null;
@@ -2462,6 +2588,11 @@ $("chat-info").addEventListener("click", openInfo);
 document.addEventListener("keydown", (ev) => {
   if (state.screen !== "main" || state.lock.locked || document.querySelector("dialog[open]")) return;
   const mod = ev.ctrlKey || ev.metaKey;
+  if (mod && ev.code === "KeyF" && state.open) {
+    ev.preventDefault();
+    showChatFind(true);
+    return;
+  }
   if (mod && ev.code === "KeyK") { ev.preventDefault(); $("chat-search").focus(); }
   else if (mod && ev.code === "KeyN") { ev.preventDefault(); openAddContact(); }
   else if (mod && ev.code === "Comma") { ev.preventDefault(); openSettings(); }
@@ -2499,6 +2630,22 @@ function onEvent(e) {
         }
         renderAlarm();
       }
+      break;
+    case "transcript":
+      if (e.peerId !== state.open || e.request !== transcriptNavigation.request) break;
+      state.messages.set(e.peerId, e.messages);
+      transcriptNavigation.unread = e.firstUnread ? e.anchor : null;
+      transcriptNavigation.hasNewer = e.hasNewer;
+      $("chat-latest").hidden = !e.hasNewer;
+      renderTranscript(!e.anchor);
+      if (e.anchor) scrollToMessage(e.anchor);
+      break;
+    case "chatMatches":
+      if (e.peerId !== state.open || e.query !== $("chat-find-query").value.trim() || $("chat-find").hidden) break;
+      transcriptNavigation.results = e.messageIds;
+      transcriptNavigation.index = -1;
+      if (e.messageIds.length) goToChatMatch(0);
+      else updateChatMatches(t("noChatMatches"));
       break;
     case "history":
       state.messages.set(e.peerId, e.messages);
