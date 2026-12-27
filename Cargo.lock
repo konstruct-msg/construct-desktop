@@ -942,7 +942,7 @@ dependencies = [
 
 [[package]]
 name = "construct-core"
-version = "0.127.1"
+version = "0.129.0"
 dependencies = [
  "aes-gcm 0.11.1",
  "argon2",
@@ -977,7 +977,7 @@ dependencies = [
 
 [[package]]
 name = "construct-desktop"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "base64 0.22.1",
  "construct-client",
@@ -1017,7 +1017,7 @@ dependencies = [
 
 [[package]]
 name = "construct-store"
-version = "0.31.0"
+version = "0.32.0"
 dependencies = [
  "aes-gcm 0.11.1",
  "construct-rules",
